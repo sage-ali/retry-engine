@@ -72,7 +72,58 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
     return { statusCode: response.status, body: JSON.stringify(response.data) };
   }
 
-  private async processRequest(_request: RequestEntity): Promise<void> {
-    // retry logic and attempt recording added in subsequent commits
+  private async processRequest(request: RequestEntity): Promise<void> {
+    let statusCode: number | null = null;
+    let responseBody: string | null = null;
+    let networkError: string | null = null;
+
+    try {
+      const result = await this.dispatchRequest(request);
+      statusCode = result.statusCode;
+      responseBody = result.body;
+    } catch (err) {
+      networkError = (err as Error).message ?? 'Unknown network error';
+    }
+
+    const attemptNumber = request.attemptCount + 1;
+
+    let newStatus: RequestStatus;
+    let nextRetryAt = request.nextRetryAt;
+    let result: object | null = null;
+    let lastError: string | null = null;
+
+    if (networkError !== null) {
+      lastError = networkError;
+      if (attemptNumber >= request.maxRetries) {
+        newStatus = RequestStatus.FAILED;
+      } else {
+        newStatus = RequestStatus.RETRYING;
+        nextRetryAt = new Date(Date.now() + request.backoffMs * Math.pow(2, attemptNumber));
+      }
+    } else if (statusCode >= 200 && statusCode < 300) {
+      newStatus = RequestStatus.COMPLETED;
+      result = JSON.parse(responseBody);
+    } else if (statusCode >= 400 && statusCode < 500) {
+      newStatus = RequestStatus.FAILED;
+      lastError = `HTTP ${statusCode}`;
+    } else {
+      lastError = `HTTP ${statusCode}`;
+      if (attemptNumber >= request.maxRetries) {
+        newStatus = RequestStatus.FAILED;
+      } else {
+        newStatus = RequestStatus.RETRYING;
+        nextRetryAt = new Date(Date.now() + request.backoffMs * Math.pow(2, attemptNumber));
+      }
+    }
+
+    this.logger.debug(`Request ${request.id}: attempt ${attemptNumber} → ${newStatus}`);
+
+    await this.requestRepo.update(request.id, {
+      status: newStatus,
+      attemptCount: attemptNumber,
+      nextRetryAt,
+      lastError,
+      result,
+    });
   }
 }
