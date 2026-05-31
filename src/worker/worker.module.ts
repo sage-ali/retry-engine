@@ -4,6 +4,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AttemptEntity } from '../requests/entities/attempt.entity';
 import { RequestEntity } from '../requests/entities/request.entity';
+import { BackoffService } from './backoff.service';
 import { WorkerService } from './worker.service';
 
 @Module({
@@ -12,6 +13,6 @@ import { WorkerService } from './worker.service';
     HttpModule,
     TypeOrmModule.forFeature([RequestEntity, AttemptEntity]),
   ],
-  providers: [WorkerService],
+  providers: [BackoffService, WorkerService],
 })
 export class WorkerModule {}

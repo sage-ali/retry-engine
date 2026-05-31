@@ -5,6 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { DataSource, Repository } from 'typeorm';
 import { AttemptEntity } from '../requests/entities/attempt.entity';
 import { RequestEntity, RequestStatus } from '../requests/entities/request.entity';
+import { BackoffService } from './backoff.service';
 
 const POLL_BATCH_SIZE = 10;
 const HTTP_TIMEOUT_MS = 10_000;
@@ -20,6 +21,7 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
     private readonly requestRepo: Repository<RequestEntity>,
     private readonly httpService: HttpService,
     private readonly dataSource: DataSource,
+    private readonly backoffService: BackoffService,
   ) {}
 
   onApplicationBootstrap() {
@@ -102,7 +104,7 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
         newStatus = RequestStatus.FAILED;
       } else {
         newStatus = RequestStatus.RETRYING;
-        nextRetryAt = new Date(Date.now() + request.backoffMs * Math.pow(2, attemptNumber));
+        nextRetryAt = new Date(Date.now() + this.backoffService.calculateWaitMs(request.backoffMs, attemptNumber));
       }
     } else if (statusCode >= 200 && statusCode < 300) {
       newStatus = RequestStatus.COMPLETED;
@@ -116,7 +118,7 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
         newStatus = RequestStatus.FAILED;
       } else {
         newStatus = RequestStatus.RETRYING;
-        nextRetryAt = new Date(Date.now() + request.backoffMs * Math.pow(2, attemptNumber));
+        nextRetryAt = new Date(Date.now() + this.backoffService.calculateWaitMs(request.backoffMs, attemptNumber));
       }
     }
 
