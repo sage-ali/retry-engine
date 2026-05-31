@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
@@ -15,6 +16,7 @@ export enum RequestStatus {
   FAILED = 'failed',
 }
 
+@Index('idx_requests_worker_query', ['status', 'nextRetryAt'])
 @Entity('requests')
 export class RequestEntity {
   @PrimaryGeneratedColumn('uuid')
