@@ -6,6 +6,7 @@ import appConfig from './config/app.config';
 import databaseConfig from './config/database.config';
 import { RequestEntity } from './requests/entities/request.entity';
 import { AttemptEntity } from './requests/entities/attempt.entity';
+import { RequestsModule } from './requests/requests.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { AttemptEntity } from './requests/entities/attempt.entity';
         synchronize: false,
       }),
     }),
+    RequestsModule,
   ],
   controllers: [AppController],
 })
