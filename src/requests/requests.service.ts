@@ -40,4 +40,11 @@ export class RequestsService {
     }
     return request;
   }
+
+  async findByStatus(status?: RequestStatus): Promise<RequestEntity[]> {
+    if (status) {
+      return this.requestRepo.find({ where: { status } });
+    }
+    return this.requestRepo.find();
+  }
 }
