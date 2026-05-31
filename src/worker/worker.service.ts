@@ -2,7 +2,8 @@ import { HttpService } from '@nestjs/axios';
 import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { firstValueFrom } from 'rxjs';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
+import { AttemptEntity } from '../requests/entities/attempt.entity';
 import { RequestEntity, RequestStatus } from '../requests/entities/request.entity';
 
 const POLL_BATCH_SIZE = 10;
@@ -18,6 +19,7 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
     @InjectRepository(RequestEntity)
     private readonly requestRepo: Repository<RequestEntity>,
     private readonly httpService: HttpService,
+    private readonly dataSource: DataSource,
   ) {}
 
   onApplicationBootstrap() {
@@ -73,6 +75,7 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
   }
 
   private async processRequest(request: RequestEntity): Promise<void> {
+    const dueAt = request.nextRetryAt.getTime();
     let statusCode: number | null = null;
     let responseBody: string | null = null;
     let networkError: string | null = null;
@@ -86,6 +89,7 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
     }
 
     const attemptNumber = request.attemptCount + 1;
+    const waitedMs = Date.now() - dueAt;
 
     let newStatus: RequestStatus;
     let nextRetryAt = request.nextRetryAt;
@@ -118,12 +122,23 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
 
     this.logger.debug(`Request ${request.id}: attempt ${attemptNumber} → ${newStatus}`);
 
-    await this.requestRepo.update(request.id, {
-      status: newStatus,
-      attemptCount: attemptNumber,
-      nextRetryAt,
-      lastError,
-      result,
+    await this.dataSource.transaction(async (manager) => {
+      await manager.getRepository(AttemptEntity).insert({
+        requestId: request.id,
+        attemptNumber,
+        statusCode,
+        responseBody,
+        error: networkError,
+        waitedMs,
+      });
+
+      await manager.getRepository(RequestEntity).update(request.id, {
+        status: newStatus,
+        attemptCount: attemptNumber,
+        nextRetryAt,
+        lastError,
+        result,
+      });
     });
   }
 }
