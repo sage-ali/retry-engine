@@ -104,7 +104,7 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
         newStatus = RequestStatus.FAILED;
       } else {
         newStatus = RequestStatus.RETRYING;
-        nextRetryAt = new Date(Date.now() + this.backoffService.calculateWaitMs(request.backoffMs, attemptNumber));
+        nextRetryAt = this.backoffService.nextRetryAt(request.backoffMs, attemptNumber);
       }
     } else if (statusCode >= 200 && statusCode < 300) {
       newStatus = RequestStatus.COMPLETED;
@@ -118,7 +118,7 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
         newStatus = RequestStatus.FAILED;
       } else {
         newStatus = RequestStatus.RETRYING;
-        nextRetryAt = new Date(Date.now() + this.backoffService.calculateWaitMs(request.backoffMs, attemptNumber));
+        nextRetryAt = this.backoffService.nextRetryAt(request.backoffMs, attemptNumber);
       }
     }
 
