@@ -1,9 +1,12 @@
+import { HttpService } from '@nestjs/axios';
 import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { firstValueFrom } from 'rxjs';
 import { Repository } from 'typeorm';
 import { RequestEntity, RequestStatus } from '../requests/entities/request.entity';
 
 const POLL_BATCH_SIZE = 10;
+const HTTP_TIMEOUT_MS = 10_000;
 
 @Injectable()
 export class WorkerService implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -14,7 +17,8 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
   constructor(
     @InjectRepository(RequestEntity)
     private readonly requestRepo: Repository<RequestEntity>,
-  ) { }
+    private readonly httpService: HttpService,
+  ) {}
 
   onApplicationBootstrap() {
     this.timer = setInterval(() => void this.tick(), 500);
@@ -55,7 +59,20 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
       .getMany();
   }
 
+  private async dispatchRequest(request: RequestEntity): Promise<{ statusCode: number; body: string }> {
+    const response = await firstValueFrom(
+      this.httpService.request({
+        method: request.method,
+        url: request.url,
+        data: request.body ?? undefined,
+        timeout: HTTP_TIMEOUT_MS,
+        validateStatus: () => true,
+      }),
+    );
+    return { statusCode: response.status, body: JSON.stringify(response.data) };
+  }
+
   private async processRequest(_request: RequestEntity): Promise<void> {
-    // HTTP dispatch, retry logic, and attempt recording
+    // retry logic and attempt recording added in subsequent commits
   }
 }
