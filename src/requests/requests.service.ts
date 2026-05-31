@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { RequestEntity, RequestStatus } from './entities/request.entity';
@@ -27,5 +27,17 @@ export class RequestsService {
     });
     const saved = await this.requestRepo.save(request);
     return { id: saved.id, status: saved.status };
+  }
+
+  async findById(id: string): Promise<RequestEntity> {
+    const request = await this.requestRepo.findOne({
+      where: { id },
+      relations: { attempts: true },
+      order: { attempts: { attemptNumber: 'ASC' } },
+    });
+    if (!request) {
+      throw new NotFoundException(`Request ${id} not found`);
+    }
+    return request;
   }
 }
