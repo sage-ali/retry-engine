@@ -7,6 +7,7 @@ import databaseConfig from './config/database.config';
 import { RequestEntity } from './requests/entities/request.entity';
 import { AttemptEntity } from './requests/entities/attempt.entity';
 import { RequestsModule } from './requests/requests.module';
+import { WorkerModule } from './worker/worker.module';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { RequestsModule } from './requests/requests.module';
       }),
     }),
     RequestsModule,
+    WorkerModule,
   ],
   controllers: [AppController],
 })
