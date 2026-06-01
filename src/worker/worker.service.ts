@@ -122,7 +122,16 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
       }
     }
 
-    this.logger.debug(`Request ${request.id}: attempt ${attemptNumber} → ${newStatus}`);
+    if (newStatus === RequestStatus.RETRYING) {
+      const retryInMs = Math.round(nextRetryAt.getTime() - Date.now());
+      this.logger.log(
+        `[${request.id.slice(0, 8)}] attempt ${attemptNumber} → HTTP ${statusCode ?? 'ERR'} | retrying in ~${retryInMs}ms`,
+      );
+    } else {
+      this.logger.log(
+        `[${request.id.slice(0, 8)}] attempt ${attemptNumber} → ${newStatus.toUpperCase()}${statusCode ? ` (HTTP ${statusCode})` : ''}`,
+      );
+    }
 
     await this.dataSource.transaction(async (manager) => {
       await manager.getRepository(AttemptEntity).insert({
